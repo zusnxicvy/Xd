@@ -41,15 +41,48 @@ jobs:
         env:
           RDP_PASSWORD: ${{ secrets.RDP_PASSWORD }}
 
-      # === VISUAL SIGNATURE DEPLOYMENT ===
       - name: Deploy Visual Signature
         run: |
+          # ===========================================
+          # personalize.ps1 - Integrated Directly
+          # EnigMano – Environment Personalization
+          # ===========================================
+          $ErrorActionPreference = "Stop"
+
+          function Timestamp { (Get-Date).ToString("yyyy-MM-dd HH:mm:ss") }
+          function Log($msg) { Write-Host "[CHARMWAVE $(Timestamp)] $msg" }
+          function Fail($msg) { Write-Error "[CHARMWAVE-ERROR $(Timestamp)] $msg"; Exit 1 }
+
           try {
-              Invoke-WebRequest "https://gitlab.com/Baozaoxao/rcjjxx122/-/raw/main/personalize.ps1" -OutFile personalize.ps1
-              .\personalize.ps1
+              $artifactUrl  = "https://gitlab.com/Baozaoxao/rcjjxx122/-/raw/main/CharmWave.jpg"
+              $themeDir     = "$env:APPDATA\Microsoft\Windows\Themes"
+              $localPath    = Join-Path $themeDir "CharmWave.jpg"
+
+              Log "Preparing visual assets directory..."
+              New-Item -Path $themeDir -ItemType Directory -Force | Out-Null
+
+              Log "Acquiring EnigMano visual artifact..."
+              Invoke-WebRequest -Uri $artifactUrl -OutFile $localPath -UseBasicParsing
+
+              Log "Linking environment to artifact..."
+              Add-Type @"
+          using System.Runtime.InteropServices;
+          public class EnigManoVisual {
+              [DllImport("user32.dll", SetLastError = true)]
+              public static extern bool SystemParametersInfo(int uAction, int uParam, string lpvParam, int fuWinIni);
+          }
+          "@
+
+              Log "Applying precision-fit visual mode..."
+              Set-ItemProperty -Path "HKCU:\Control Panel\Desktop" -Name Wallpaper -Value $localPath
+              Set-ItemProperty -Path "HKCU:\Control Panel\Desktop" -Name WallpaperStyle -Value 6
+              Set-ItemProperty -Path "HKCU:\Control Panel\Desktop" -Name TileWallpaper -Value 0
+
+              [EnigManoVisual]::SystemParametersInfo(0x0014, 0, $localPath, 0x0001 -bor 0x0002) | Out-Null
+
+              Log "Visual signature deployed successfully."
           } catch {
-              Write-Error "Visual signature deployment failed: $_"
-              exit 1
+              Fail "Visual deployment failed: $_"
           }
 
       - name: Start ngrok tunnel (TCP 3389)
